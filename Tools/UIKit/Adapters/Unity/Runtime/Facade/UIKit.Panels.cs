@@ -90,18 +90,20 @@ namespace YokiFrame
         /// <summary>
         /// 隐藏指定类型的当前可见 Panel。
         /// </summary>
-        public static void HidePanel<T>() where T : UIPanel
+        public static void HidePanel<T>(bool closeAfterHide = false) where T : UIPanel
         {
-            HidePanel(GetPanel<T>());
+            HidePanel(GetPanel<T>(), closeAfterHide);
         }
 
         /// <summary>
-        /// 隐藏传入的受管 Panel，保留其打开轮次和栈归属。
+        /// 隐藏传入的受管 Panel；可选地在隐藏完成后关闭当前打开轮次。
         /// </summary>
-        public static void HidePanel(IPanel panel)
+        /// <param name="panel">待隐藏的受管面板。</param>
+        /// <param name="closeAfterHide">隐藏完成并执行 OnDidHide 后是否关闭当前打开轮次。</param>
+        public static void HidePanel(IPanel panel, bool closeAfterHide = false)
         {
             UIKitController controller = GetExistingController();
-            if (controller != null && panel != null) controller.Hide(panel);
+            if (controller != null && panel != null) controller.Hide(panel, closeAfterHide);
         }
 
         /// <summary>

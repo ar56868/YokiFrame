@@ -71,6 +71,12 @@ panel.Show();
 panel.Close();
 ```
 
+隐藏完成后需要结束当前打开轮次时，可传入 `true`：
+
+```csharp
+panel.Hide(closeAfterHide: true);
+```
+
 异步打开：
 
 ```csharp
@@ -94,7 +100,7 @@ var panel = await UIKit.OpenPanelAsync<MainMenuPanel>(
 | `OpenPanelAsync<T>(...)` | 异步物化或复用实例；同类型加载共享 single-flight。 |
 | `GetPanel<T>()` | 读取已物化实例；不创建 Root、不改变预加载状态、不更新 LRU。 |
 | `ShowPanel(...)` / `IPanel.Show()` | 显示当前打开轮次中处于 Hide 的面板。 |
-| `HidePanel(...)` / `IPanel.Hide()` | 隐藏面板，但保留当前打开轮次和栈归属。 |
+| `HidePanel(...)` / `IPanel.Hide(bool closeAfterHide = false)` | 隐藏面板；传入 `true` 时在隐藏动画和 `OnDidHide` 完成后关闭当前打开轮次。 |
 | `ClosePanel(...)` / `IPanel.Close()` | 结束当前打开轮次，并按显式缓存策略保留或销毁实例。 |
 | `HideAllPanels()` | 隐藏全部当前可见面板。 |
 | `CloseAllPanels()` | 关闭全部逻辑打开面板，不卸载纯预加载或已关闭保留项。 |
@@ -109,7 +115,7 @@ var panel = await UIKit.OpenPanelAsync<MainMenuPanel>(
 | `OnInit(data)` | 实例物化时只调用一次；预加载时 data 可能为空。 |
 | `OnOpen(data)` | 每次 Open 请求调用，提交本轮数据。 |
 | `OnWillShow` / `OnShow` / `OnDidShow` | 从非可见状态进入可见状态时依次调用。 |
-| `OnWillHide` / `OnHide` / `OnDidHide` | 从可见状态进入 Hide 时依次调用。 |
+| `OnWillHide` / `OnHide` / `OnDidHide` | 从可见状态进入 Hide 时依次调用；`Hide(true)` 会在 `OnDidHide` 返回后继续执行关闭生命周期。 |
 | `OnClose` | 当前打开轮次结束时调用；不代表实例一定销毁。 |
 | `OnFocus` / `OnBlur` / `OnResume` | 面板成为栈顶、失去栈顶、上层离栈后恢复时调用。 |
 | `OnBeforeDestroy` | 实例即将由 UIKit 或外部 Unity 生命周期销毁时调用一次。 |

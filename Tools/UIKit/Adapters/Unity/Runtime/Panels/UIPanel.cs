@@ -58,9 +58,9 @@ namespace YokiFrame
         }
 
         /// <inheritdoc />
-        public void Hide()
+        public void Hide(bool closeAfterHide = false)
         {
-            UIKit.HidePanel(this);
+            UIKit.HidePanel(this, closeAfterHide);
         }
 
         /// <inheritdoc />

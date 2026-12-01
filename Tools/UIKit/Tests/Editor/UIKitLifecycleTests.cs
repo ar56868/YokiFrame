@@ -116,6 +116,82 @@ namespace YokiFrame.Tests
         }
 
         /// <summary>
+        /// 验证 Hide(true) 在无动画时先完成隐藏生命周期，再按缓存策略关闭当前打开轮次。
+        /// </summary>
+        [TestCase(PanelCachePolicy.Persistent, PanelState.Cached, 0)]
+        [TestCase(PanelCachePolicy.Reusable, PanelState.Cached, 0)]
+        [TestCase(PanelCachePolicy.Transient, PanelState.Close, 1)]
+        public void HideWithCloseAfterHideClosesByCachePolicy(
+            PanelCachePolicy cachePolicy,
+            PanelState expectedState,
+            int expectedLeaseDisposeCount)
+        {
+            UIKitLifecycleTestPanel panel = UIKit.OpenPanel<UIKitLifecycleTestPanel>(cachePolicy: cachePolicy);
+
+            panel.Hide(closeAfterHide: true);
+
+            Assert.AreEqual(expectedState, panel.State);
+            Assert.AreEqual(1, panel.WillHideCount);
+            Assert.AreEqual(1, panel.HideCount);
+            Assert.AreEqual(1, panel.DidHideCount);
+            Assert.AreEqual(1, panel.CloseCount);
+            Assert.AreEqual(expectedLeaseDisposeCount, mLoader.LeaseDisposeCount);
+        }
+
+        /// <summary>
+        /// 验证隐藏动画完成前不会触发 closeAfterHide，完成后才进入关闭终态。
+        /// </summary>
+        [Test]
+        public void HideWithCloseAfterHideWaitsForAnimationCompletion()
+        {
+            UIKitLifecycleTestPanel panel = UIKit.OpenPanel<UIKitLifecycleTestPanel>();
+            var hideAnimation = new ManualAnimation();
+            panel.SetHideAnimation(hideAnimation);
+
+            panel.Hide(closeAfterHide: true);
+
+            Assert.AreEqual(PanelState.Hiding, panel.State);
+            Assert.AreEqual(0, panel.CloseCount);
+
+            hideAnimation.Complete();
+
+            Assert.AreEqual(PanelState.Cached, panel.State);
+            Assert.AreEqual(1, panel.DidHideCount);
+            Assert.AreEqual(1, panel.CloseCount);
+        }
+
+        /// <summary>
+        /// 验证 OnDidHide 中重新显示面板时，旧的自动关闭请求不会误关新状态。
+        /// </summary>
+        [Test]
+        public void HideWithCloseAfterHideCancelsWhenDidHideReopensPanel()
+        {
+            UIKitLifecycleTestPanel panel = UIKit.OpenPanel<UIKitLifecycleTestPanel>();
+            panel.DidHideAction = panel.Show;
+
+            panel.Hide(closeAfterHide: true);
+
+            Assert.AreEqual(PanelState.Open, panel.State);
+            Assert.AreEqual(0, panel.CloseCount);
+            Assert.AreEqual(1, panel.DidHideCount);
+        }
+
+        /// <summary>
+        /// 验证 OnDidHide 主动关闭面板时，自动关闭请求不会重复执行关闭生命周期。
+        /// </summary>
+        [Test]
+        public void HideWithCloseAfterHideDoesNotCloseTwiceWhenDidHideClosesPanel()
+        {
+            UIKitLifecycleTestPanel panel = UIKit.OpenPanel<UIKitLifecycleTestPanel>();
+            panel.DidHideAction = panel.Close;
+
+            panel.Hide(closeAfterHide: true);
+
+            Assert.AreEqual(PanelState.Cached, panel.State);
+            Assert.AreEqual(1, panel.CloseCount);
+        }
+
+        /// <summary>
         /// 验证 Reusable 关闭后复用同一实例，并可由后续 Transient 打开轮次立即释放。
         /// </summary>
         [Test]
@@ -306,6 +382,39 @@ namespace YokiFrame.Tests
             }
 
             Assert.IsTrue(cancelled);
+        }
+
+        /// <summary>由测试显式完成的隐藏动画。</summary>
+        private sealed class ManualAnimation : IUIAnimation
+        {
+            private Action mCompletion;
+
+            public float Duration => 1f;
+            public bool IsPlaying { get; private set; }
+
+            public void Play(UnityEngine.RectTransform target, Action onComplete = null)
+            {
+                IsPlaying = true;
+                mCompletion = onComplete;
+            }
+
+            public void Stop()
+            {
+                IsPlaying = false;
+                mCompletion = null;
+            }
+
+            public void Reset(UnityEngine.RectTransform target) { }
+            public void SetToEndState(UnityEngine.RectTransform target) { }
+            public void Recycle() { Stop(); }
+
+            internal void Complete()
+            {
+                IsPlaying = false;
+                Action completion = mCompletion;
+                mCompletion = null;
+                if (completion != null) completion();
+            }
         }
 
 #if YOKIFRAME_UNITASK_SUPPORT

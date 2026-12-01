@@ -46,7 +46,8 @@ namespace YokiFrame
         /// <summary>
         /// 请求 UIKit 隐藏当前面板；操作由 UIKit 状态机统一调度。
         /// </summary>
-        void Hide();
+        /// <param name="closeAfterHide">隐藏完成并执行 OnDidHide 后是否关闭当前打开轮次。</param>
+        void Hide(bool closeAfterHide = false);
 
         /// <summary>
         /// 请求 UIKit 关闭当前面板；操作由 UIKit 状态机统一调度。

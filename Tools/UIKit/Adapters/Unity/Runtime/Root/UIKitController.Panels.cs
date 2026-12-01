@@ -155,9 +155,9 @@ namespace YokiFrame
         }
 
         /// <summary>
-        /// 隐藏一个当前可见面板，保留其打开轮次、层级和栈归属。
+        /// 隐藏一个当前可见面板，保留其打开轮次、层级和栈归属；可选地在隐藏完成后关闭。
         /// </summary>
-        internal bool Hide(IPanel panel)
+        internal bool Hide(IPanel panel, bool closeAfterHide = false)
         {
             EnsureAvailable();
             if (!TryGetOwnedEntry(panel, out PanelEntry entry)
@@ -175,15 +175,15 @@ namespace YokiFrame
             if (wasOpening && entry.Panel.HideAnimation is IUIAnimationInternal internalHideAnim)
             {
                 playedAnimation = TryPlayAnimationFromCurrent(internalHideAnim, entry.Panel.transform as UnityEngine.RectTransform,
-                    () => CompleteHide(entry, generation));
+                    () => CompleteHide(entry, generation, closeAfterHide));
             }
             
             if (!playedAnimation)
             {
-                playedAnimation = entry.Panel.TryPlayHideAnimation(() => CompleteHide(entry, generation));
+                playedAnimation = entry.Panel.TryPlayHideAnimation(() => CompleteHide(entry, generation, closeAfterHide));
             }
             
-            if (!playedAnimation) CompleteHide(entry, generation);
+            if (!playedAnimation) CompleteHide(entry, generation, closeAfterHide);
             return true;
         }
 
@@ -204,7 +204,7 @@ namespace YokiFrame
         }
 
         /// <summary>提交隐藏动画完成后的 inactive 终态。</summary>
-        private void CompleteHide(PanelEntry entry, int generation)
+        private void CompleteHide(PanelEntry entry, int generation, bool closeAfterHide)
         {
             if (!IsTransitionCurrent(entry, generation) || entry.State != PanelState.Hiding) return;
             mRoot.OnPanelHidden(entry.Panel);
@@ -212,6 +212,8 @@ namespace YokiFrame
             entry.State = PanelState.Hide;
             RemoveModalBlocker(entry);
             entry.Panel.InvokeDidHide();
+            if (closeAfterHide && IsTransitionCurrent(entry, generation) && entry.State == PanelState.Hide)
+                Close(entry.Panel);
             OnStateChanged();
         }
 

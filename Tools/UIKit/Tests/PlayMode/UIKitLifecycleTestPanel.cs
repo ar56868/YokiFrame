@@ -1,4 +1,6 @@
 #if UNITY_2022_3_OR_NEWER
+using System;
+
 namespace YokiFrame.Tests
 {
     /// <summary>
@@ -16,6 +18,7 @@ namespace YokiFrame.Tests
         public int DidHideCount { get; private set; }
         public int CloseCount { get; private set; }
         public int BeforeDestroyCount { get; private set; }
+        public Action DidHideAction { get; set; }
         public IUIData LastInitData { get; private set; }
         public IUIData LastOpenData { get; private set; }
 
@@ -83,6 +86,9 @@ namespace YokiFrame.Tests
         protected override void OnDidHide()
         {
             DidHideCount++;
+            Action action = DidHideAction;
+            DidHideAction = null;
+            if (action != null) action();
         }
 
         /// <summary>
