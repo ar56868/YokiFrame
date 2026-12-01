@@ -21,4 +21,7 @@ YokiFrameWorkbench~/.validation-artifacts*/
 YokiFrameWorkbench~/**/.validation-artifacts*/
 
 # Package-local Runtime payloads are forbidden. Rebuildable tool output belongs to each project's .yokiframe cache.
+# Exception: the shared Roslyn compiler bundle ships under Tools/RoslynKit/Editor/Dependencies~/.
+# Unity ignores that folder because of the trailing '~'. See RoslynCompilerLoader.PACKAGE_RELATIVE_PATH.
+# HarmonyX stays under Tools/RoslynKit/Adapters/Unity/Editor/Dependencies~/.
 WorkbenchRuntime~/

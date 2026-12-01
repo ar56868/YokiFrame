@@ -28,11 +28,26 @@ public sealed class CliDefaultProjectionTests
         Assert.False(json.AsObject().ContainsKey("enginesRoot"));
         var engine = json["engines"]![0]!;
         Assert.Equal(ENGINE_ID, engine["engineId"]!.GetValue<string>());
-        Assert.True(engine["fastChannel"]!.GetValue<bool>());
+        Assert.Equal("active", engine["fastChannel"]!.GetValue<string>());
         Assert.False(engine.AsObject().ContainsKey("fastChannels"));
         Assert.False(engine.AsObject().ContainsKey("projectPath"));
         Assert.False(engine.AsObject().ContainsKey("sessionId"));
         Assert.True(result.StandardOutput.Length < 600, result.StandardOutput);
+    }
+
+    /// <summary>验证已登记但未启用的 FastChannel 显示为 fallback，而不是可用。</summary>
+    [Fact]
+    public async Task EngineListReportsFallbackWhenFastChannelIsDisabled()
+    {
+        using var project = ProjectFixture.Create();
+        project.WriteEngineRegistry(false);
+        project.WriteHeartbeat();
+
+        var result = await RunCliAsync("engine", "list", "--project", project.Path);
+
+        Assert.Equal(0, result.ExitCode);
+        var json = JsonNode.Parse(result.StandardOutput)!;
+        Assert.Equal("fallback", json["engines"]![0]!["fastChannel"]!.GetValue<string>());
     }
 
     /// <summary>
@@ -176,13 +191,55 @@ public sealed class CliDefaultProjectionTests
             var json = JsonNode.Parse(result.StandardOutput)!;
             Assert.False(json.AsObject().ContainsKey("status"));
             Assert.True(json["summary"]!.AsObject().ContainsKey("pending"));
-            Assert.DoesNotContain(project.Path, result.StandardOutput, StringComparison.OrdinalIgnoreCase);
+            AssertOmitsProjectPath(json, project.Path);
         }
 
         var fullResult = await RunCliAsync("doctor", "--detail", "full", "--project", project.Path, "--engine", ENGINE_ID);
         Assert.Equal(0, fullResult.ExitCode);
         var fullJson = JsonNode.Parse(fullResult.StandardOutput)!;
         Assert.True(fullJson["status"]!.AsObject().ContainsKey("engineRoot"));
+    }
+
+
+    /// <summary>断言已解析 JSON 的每个字符串字段都不包含项目绝对路径。</summary>
+    /// <param name="node">CLI 输出节点。</param>
+    /// <param name="projectPath">临时项目绝对路径。</param>
+    private static void AssertOmitsProjectPath(JsonNode node, string projectPath)
+    {
+        if (node is JsonValue value)
+        {
+            if (value.TryGetValue<string>(out var text)
+                && text.Contains(projectPath, StringComparison.OrdinalIgnoreCase))
+            {
+                Assert.Fail("默认输出字段包含项目绝对路径: " + text);
+            }
+
+            return;
+        }
+
+        if (node is JsonArray array)
+        {
+            foreach (var item in array)
+            {
+                if (item != null)
+                {
+                    AssertOmitsProjectPath(item, projectPath);
+                }
+            }
+
+            return;
+        }
+
+        if (node is JsonObject obj)
+        {
+            foreach (var entry in obj)
+            {
+                if (entry.Value != null)
+                {
+                    AssertOmitsProjectPath(entry.Value, projectPath);
+                }
+            }
+        }
     }
 
     /// <summary>启动真实 CLI 程序并捕获输出。</summary>
@@ -213,13 +270,17 @@ public sealed class CliDefaultProjectionTests
         public static ProjectFixture Create() => new();
 
         /// <summary>写入带 FastChannel endpoint 的 engine registry。</summary>
-        public void WriteEngineRegistry()
+        /// <param name="fastChannelEnabled">端点是否处于启用状态。</param>
+        public void WriteEngineRegistry(bool fastChannelEnabled = true)
         {
+            var enabled = fastChannelEnabled ? "true" : "false";
             File.WriteAllText(
                 System.IO.Path.Combine(EngineRoot, "engine.json"),
                 "{\"protocolVersion\":2,\"engineId\":\"unity-editor\",\"engine\":\"Unity\",\"version\":\"6000.0.0f1\",\"projectPath\":\""
                 + Escape(Path)
-                + "\",\"adapterVersion\":\"test\",\"sessionId\":\"session\",\"generation\":1,\"mode\":\"EditMode\",\"capabilities\":[\"snapshot.read\",\"command.send\"],\"fastChannels\":[{\"protocolVersion\":1,\"engineId\":\"unity-editor\",\"sessionId\":\"session\",\"generation\":1,\"transport\":\"namedPipe\",\"endpoint\":\"YokiFrame.FastChannel.test\",\"enabled\":true,\"fallback\":\"filebridge\",\"readOnlyCommands\":[\"System/ping\",\"FsmKit/get_state\"]}]}");
+                + "\",\"adapterVersion\":\"test\",\"sessionId\":\"session\",\"generation\":1,\"mode\":\"EditMode\",\"capabilities\":[\"snapshot.read\",\"command.send\"],\"fastChannels\":[{\"protocolVersion\":1,\"engineId\":\"unity-editor\",\"sessionId\":\"session\",\"generation\":1,\"transport\":\"namedPipe\",\"endpoint\":\"YokiFrame.FastChannel.test\",\"enabled\":"
+                + enabled
+                + ",\"fallback\":\"filebridge\",\"readOnlyCommands\":[\"System/ping\",\"FsmKit/get_state\"]}]}");
         }
 
         /// <summary>写入新鲜 heartbeat，使 generation 可以被 CLI 解析。</summary>
